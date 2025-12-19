@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户B - 接收消息</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            max-width: 500px;
+            width: 90%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        .status {
+            margin-bottom: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .waiting {
+            color: #666;
+            font-size: 16px;
+            margin-top: 30px;
+        }
+
+        /* 消息弹窗样式 */
+        #messagePopup {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px 60px;
+            border-radius: 20px;
+            box-shadow: 0 10px 60px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            animation: popupAnimation 0.3s ease-out;
+        }
+
+        #messagePopup.show {
+            display: block;
+        }
+
+        @keyframes popupAnimation {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.8);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        #messagePopup h2 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 20px;
+        }
+
+        #messagePopup .message-text {
+            font-size: 1.5em;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        #messagePopup button {
+            margin-top: 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        #messagePopup button:hover {
+            background: #5568d3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>👤 用户B</h1>
+        <div id="status" class="status disconnected">未连接</div>
+        <div class="waiting">
+            <p>等待用户A发送消息...</p>
+        </div>
+    </div>
+
+    <!-- 消息弹窗 -->
+    <div id="messagePopup">
+        <h2>🎉 收到消息</h2>
+        <div class="message-text" id="messageText">你好</div>
+        <button onclick="closePopup()">确定</button>
+    </div>
+
+    <script>
+        const socket = io();
+        const statusDiv = document.getElementById('status');
+        const messagePopup = document.getElementById('messagePopup');
+        const messageText = document.getElementById('messageText');
+
+        // 连接成功
+        socket.on('connect', () => {
+            statusDiv.textContent = '已连接到服务器，等待接收消息...';
+            statusDiv.className = 'status connected';
+            console.log('连接成功，Socket ID:', socket.id);
+        });
+
+        // 连接断开
+        socket.on('disconnect', () => {
+            statusDiv.textContent = '连接已断开';
+            statusDiv.className = 'status disconnected';
+        });
+
+        // 接收消息
+        socket.on('receive-message', (data) => {
+            console.log('收到消息:', data);
+            messageText.textContent = data.message || '你好';
+            showPopup();
+        });
+
+        // 显示弹窗
+        function showPopup() {
+            messagePopup.classList.add('show');
+        }
+
+        // 关闭弹窗
+        function closePopup() {
+            messagePopup.classList.remove('show');
+        }
+
+        // 点击弹窗外部也可以关闭
+        messagePopup.addEventListener('click', (e) => {
+            if (e.target === messagePopup) {
+                closePopup();
+            }
+        });
+    </script>
+</body>
+</html>
+

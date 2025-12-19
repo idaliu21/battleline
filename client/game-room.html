@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battle Line - 游戏房间</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .room-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 2px solid #e0e0e0;
+            background: #fff;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+
+        .icon-btn:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .icon-btn:active {
+            transform: translateY(0);
+        }
+
+        .icon-btn[disabled] {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 2em;
+        }
+
+        .room-id {
+            color: #666;
+            font-size: 14px;
+            font-family: monospace;
+        }
+
+        .status {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .room-info-section {
+            background: #f9f9f9;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .info-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #666;
+            font-size: 16px;
+        }
+
+        .info-value {
+            color: #333;
+            font-size: 18px;
+        }
+
+        .identity {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .identity.host {
+            background: #ffd700;
+            color: #333;
+        }
+
+        .identity.player {
+            background: #667eea;
+            color: white;
+        }
+
+        .player-count {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .actions {
+            margin-top: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-weight: bold;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        button.danger {
+            background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%);
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 1100px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .turn-banner {
+            background: #f3f5ff;
+            border: 2px solid #dbe2ff;
+            border-radius: 12px;
+            padding: 12px 14px;
+            color: #2c3e50;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .turn-banner.your-turn {
+            border-color: #667eea;
+            background: #eef1ff;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(9, minmax(92px, 1fr));
+            gap: 10px;
+            padding: 14px;
+            border-radius: 16px;
+            background: #f9f9f9;
+            border: 2px solid #eee;
+            overflow-x: auto;
+        }
+
+        .flag {
+            background: #fff;
+            border: 2px solid #eee;
+            border-radius: 14px;
+            padding: 10px;
+            min-width: 92px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .flag.claimed-a {
+            border-color: rgba(102, 126, 234, 0.65);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.12);
+        }
+
+        .flag.claimed-b {
+            border-color: rgba(245, 87, 108, 0.65);
+            box-shadow: 0 0 0 3px rgba(245, 87, 108, 0.12);
+        }
+
+        .flag-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            color: #333;
+            font-size: 13px;
+        }
+
+        .flag-claimed {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #eee;
+            color: #333;
+        }
+
+        .flag-claimed.a {
+            background: rgba(102, 126, 234, 0.18);
+            color: #2f3fd6;
+        }
+
+        .flag-claimed.b {
+            background: rgba(245, 87, 108, 0.18);
+            color: #b3122a;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 6px;
+        }
+
+        /* 旗帜区域：卡牌竖向重叠堆叠（下方卡牌压在上方卡牌上，露出上方 1/3） */
+        .stack {
+            --stack-card-h: 54px;
+            --stack-offset: 18px; /* 54 * 1/3 */
+            position: relative;
+            height: calc(var(--stack-card-h) + 2 * var(--stack-offset));
+            border-radius: 12px;
+            border: 2px dashed #ddd;
+            background: #fafafa;
+            overflow: hidden;
+        }
+
+        .stack.droppable {
+            outline: 2px dashed rgba(102, 126, 234, 0.55);
+            outline-offset: 3px;
+        }
+
+        .stack-card {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: var(--stack-card-h);
+        }
+
+        .stack-card .card {
+            width: 100%;
+            height: 100%;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        .formation {
+            font-size: 11px;
+            color: #666;
+            text-align: center;
+            min-height: 16px;
+        }
+
+        .mid {
+            height: 6px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(102, 126, 234, 0.35), rgba(245, 87, 108, 0.35));
+        }
+
+        .hand-panel {
+            margin-top: 14px;
+            border-radius: 16px;
+            border: 2px solid #eee;
+            background: #fff;
+            padding: 14px;
+        }
+
+        .hand-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .hand-meta {
+            font-size: 12px;
+            color: #666;
+            font-weight: normal;
+        }
+
+        .hand {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .card {
+            width: 78px;
+            height: 110px;
+            border-radius: 14px;
+            border: 2px solid #e8e8e8;
+            background: #fff;
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+            cursor: grab;
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+            transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+            border-color: #cfd6ff;
+        }
+
+        .card:active {
+            cursor: grabbing;
+        }
+
+        .card.selected {
+            outline: 3px solid rgba(102, 126, 234, 0.35);
+            border-color: #667eea;
+        }
+
+        .card-inner {
+            position: absolute;
+            inset: 0;
+            padding: 10px;
+        }
+
+        .card-corner {
+            position: absolute;
+            font-weight: 900;
+            font-size: 16px;
+            line-height: 1;
+            letter-spacing: 0.5px;
+        }
+
+        .card-corner.tl {
+            top: 10px;
+            left: 10px;
+        }
+
+        .card-corner.br {
+            bottom: 10px;
+            right: 10px;
+            transform: rotate(180deg);
+        }
+
+        .card-center {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 40px;
+            font-weight: 900;
+            line-height: 1;
+            opacity: 0.95;
+        }
+
+        /* 卡牌颜色：底色与边框同色，用于表示颜色 */
+        .card.red { background: #e74c3c; border-color: #e74c3c; color: #fff; }
+        .card.blue { background: #3498db; border-color: #3498db; color: #fff; }
+        .card.green { background: #2ecc71; border-color: #2ecc71; color: #fff; }
+        .card.yellow { background: #f1c40f; border-color: #f1c40f; color: #111; }
+        .card.purple { background: #9b59b6; border-color: #9b59b6; color: #fff; }
+        .card.orange { background: #e67e22; border-color: #e67e22; color: #fff; }
+
+        .sidebar {
+            border-radius: 16px;
+            border: 2px solid #eee;
+            background: #fff;
+            padding: 14px;
+            position: sticky;
+            top: 16px;
+        }
+
+        .sidebar h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+
+        .log {
+            max-height: 520px;
+            overflow: auto;
+            font-size: 12px;
+            color: #444;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .log-item {
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: #f7f7f7;
+            border: 1px solid #eee;
+        }
+
+        .log-time {
+            color: #888;
+            font-size: 11px;
+            margin-bottom: 4px;
+        }
+
+        /* 弹窗样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-content h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .modal-buttons button {
+            margin: 0;
+        }
+
+        .modal-buttons button.cancel {
+            background: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <div class="room-title">
+                    <h1 id="roomName">房间名称</h1>
+                    <button id="roomSettingsBtn" class="icon-btn" onclick="openRoomSettings(false)" title="房间设置" style="display:none;">⚙️</button>
+                </div>
+                <div class="room-id">房间ID: <span id="roomIdDisplay">-</span></div>
+            </div>
+            <button class="danger" onclick="leaveRoom()">离开房间</button>
+        </div>
+
+        <div id="status" class="status disconnected">未连接</div>
+
+        <div class="room-info-section">
+            <div class="info-row">
+                <span class="info-label">我的身份:</span>
+                <span class="info-value">
+                    <span id="identity" class="identity">-</span>
+                </span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">房间人数:</span>
+                <span class="info-value">
+                    <span id="playerCount" class="player-count">0/2</span>
+                </span>
+            </div>
+        </div>
+
+        <div class="layout">
+            <div>
+                <div id="turnBanner" class="turn-banner">等待牌局开始...</div>
+                <div id="confirmBtnContainer" style="display: none; margin-bottom: 12px; text-align: center;">
+                    <button id="confirmBtn" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 12px 32px; font-size: 16px; border-radius: 8px; cursor: pointer; font-weight: bold;">确定</button>
+                </div>
+                <div id="board" class="board"></div>
+
+                <div class="hand-panel">
+                    <div class="hand-header">
+                        <div>你的手牌：<span id="handCount">0</span>/7</div>
+                        <div class="hand-meta">
+                            对手手牌：<span id="oppHandCount">0</span> ｜ 牌堆剩余：<span id="deckCount">0</span>
+                        </div>
+                    </div>
+                    <div id="hand" class="hand"></div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <h3>战报</h3>
+                <div id="log" class="log"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 房间设置弹窗（房主首次进入/后续点击⚙️） -->
+    <div id="roomSettingsModal" class="modal">
+        <div class="modal-content">
+            <h2 id="roomSettingsTitle">🎯 设置房间信息</h2>
+            <p id="roomSettingsDesc" style="color: #666; margin-bottom: 20px;">您是房主，请为房间设置名称和密码（可选）</p>
+            <div class="form-group">
+                <label for="settingsRoomNameInput">房间名称:</label>
+                <input type="text" id="settingsRoomNameInput" placeholder="输入房间名称" maxlength="20" autofocus>
+            </div>
+            <div class="form-group">
+                <label for="settingsRoomPasswordInput">房间密码（留空表示无密码）:</label>
+                <input type="password" id="settingsRoomPasswordInput" placeholder="输入房间密码（可选）" maxlength="20">
+            </div>
+            <div class="modal-buttons">
+                <button id="roomSettingsCancelBtn" class="cancel" onclick="closeRoomSettings()">取消</button>
+                <button id="roomSettingsSkipBtn" class="cancel" onclick="skipFirstSetup()" style="display:none;">跳过</button>
+                <button onclick="saveRoomSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomId = urlParams.get('roomId');
+
+        const statusDiv = document.getElementById('status');
+        const roomNameElement = document.getElementById('roomName');
+        const roomIdDisplay = document.getElementById('roomIdDisplay');
+        const identityElement = document.getElementById('identity');
+        const playerCountElement = document.getElementById('playerCount');
+        const roomSettingsBtn = document.getElementById('roomSettingsBtn');
+        const roomSettingsModal = document.getElementById('roomSettingsModal');
+        const roomSettingsTitle = document.getElementById('roomSettingsTitle');
+        const roomSettingsDesc = document.getElementById('roomSettingsDesc');
+        const roomSettingsCancelBtn = document.getElementById('roomSettingsCancelBtn');
+        const roomSettingsSkipBtn = document.getElementById('roomSettingsSkipBtn');
+        const settingsRoomNameInput = document.getElementById('settingsRoomNameInput');
+        const settingsRoomPasswordInput = document.getElementById('settingsRoomPasswordInput');
+
+        let isHost = false;
+        let mySeat = null;
+        let myToken = '';
+        let currentRoomInfo = null;
+        let joinPassword = '';
+        let isFirstSetupMode = false;
+
+        let gameState = null;
+        let selectedCardId = null;
+        let lastWinnerShown = null;
+
+        const COLOR_META = {
+            R: { name: '红', css: 'red' },
+            B: { name: '蓝', css: 'blue' },
+            G: { name: '绿', css: 'green' },
+            Y: { name: '黄', css: 'yellow' },
+            P: { name: '紫', css: 'purple' },
+            O: { name: '橙', css: 'orange' }
+        };
+
+        const turnBanner = document.getElementById('turnBanner');
+        const confirmBtnContainer = document.getElementById('confirmBtnContainer');
+        const confirmBtn = document.getElementById('confirmBtn');
+        const boardDiv = document.getElementById('board');
+        const handDiv = document.getElementById('hand');
+        const handCountSpan = document.getElementById('handCount');
+        const oppHandCountSpan = document.getElementById('oppHandCount');
+        const deckCountSpan = document.getElementById('deckCount');
+        const logDiv = document.getElementById('log');
+
+        confirmBtn.addEventListener('click', () => {
+            if (canConfirmNow()) {
+                socket.emit('game:confirmPlay');
+            }
+        });
+
+        function pad2(n) { return String(n).padStart(2, '0'); }
+        function formatTime(ts) {
+            const d = new Date(ts);
+            return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+        }
+
+        function evalFormation(cards) {
+            if (!cards || cards.length !== 3) return { rank: 0, name: '未满', sum: 0, high: 0 };
+            const values = cards.map(c => c.value).slice().sort((a, b) => a - b);
+            const sum = values[0] + values[1] + values[2];
+            const high = values[2];
+            const colors = cards.map(c => c.color);
+            const allSameColor = colors.every(c => c === colors[0]);
+            const allSameValue = values[0] === values[1] && values[1] === values[2];
+            const consecutive = values[0] + 1 === values[1] && values[1] + 1 === values[2];
+            if (allSameColor && consecutive) return { rank: 5, name: '楔形阵', sum, high };
+            if (allSameValue) return { rank: 4, name: '方阵', sum, high };
+            if (allSameColor) return { rank: 3, name: '营队', sum, high };
+            if (consecutive) return { rank: 2, name: '散兵', sum, high };
+            return { rank: 1, name: '乌合之众', sum, high };
+        }
+
+        function canPlayNow() {
+            return gameState && !gameState.over && mySeat !== null && gameState.turn === mySeat && !gameState.pendingConfirm;
+        }
+
+        function canConfirmNow() {
+            return gameState && !gameState.over && mySeat !== null && gameState.turn === mySeat && gameState.pendingConfirm === true;
+        }
+
+        function isMyTurn() {
+            return gameState && !gameState.over && mySeat !== null && gameState.turn === mySeat;
+        }
+
+        function render() {
+            // Turn banner
+            if (!gameState) {
+                turnBanner.textContent = '等待牌局开始（需要两名玩家加入）...';
+                turnBanner.classList.remove('your-turn');
+                confirmBtnContainer.style.display = 'none';
+            } else if (gameState.over) {
+                const w = gameState.winner === 0 ? 'A' : 'B';
+                const you = mySeat === gameState.winner;
+                turnBanner.textContent = `游戏结束：胜者 玩家${w}（${you ? '你赢了' : '你输了'}）`;
+                turnBanner.classList.remove('your-turn');
+                confirmBtnContainer.style.display = 'none';
+            } else if (canConfirmNow()) {
+                turnBanner.textContent = '请确认你的出牌，然后轮到对手';
+                turnBanner.classList.add('your-turn');
+                confirmBtnContainer.style.display = 'block';
+            } else if (canPlayNow()) {
+                // 检查是否有旗帜已满3张可以夺旗
+                let hasFullFlag = false;
+                if (gameState && gameState.board) {
+                    for (const flag of gameState.board) {
+                        if (flag.claimedBy === null && flag.cards[mySeat] && flag.cards[mySeat].length === 3) {
+                            hasFullFlag = true;
+                            break;
+                        }
+                    }
+                }
+                if (hasFullFlag) {
+                    turnBanner.textContent = '轮到你：可以选择出牌或点击"夺旗"按钮提前判定夺旗';
+                } else {
+                    turnBanner.textContent = '轮到你：请选择一张手牌并放到任意旗帜（己方未满 3 张）';
+                }
+                turnBanner.classList.add('your-turn');
+                confirmBtnContainer.style.display = 'none';
+            } else {
+                turnBanner.textContent = '等待对手出牌...';
+                turnBanner.classList.remove('your-turn');
+                confirmBtnContainer.style.display = 'none';
+            }
+
+            // Numbers
+            const handCount = gameState ? (gameState.hand ? gameState.hand.length : 0) : 0;
+            handCountSpan.textContent = String(handCount);
+            oppHandCountSpan.textContent = String(gameState ? gameState.opponentHandCount : 0);
+            deckCountSpan.textContent = String(gameState ? gameState.deckCount : 0);
+
+            renderBoard();
+            renderHand();
+            renderLog();
+
+            // One-time winner popup
+            if (gameState && gameState.over && lastWinnerShown !== gameState.winner) {
+                lastWinnerShown = gameState.winner;
+                alert(`游戏结束：胜者 玩家${gameState.winner === 0 ? 'A' : 'B'}`);
+            }
+        }
+
+        function renderBoard() {
+            const flags = gameState ? gameState.board : null;
+            const oppSeat = (mySeat === 0) ? 1 : 0;
+
+            boardDiv.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const flag = flags ? flags[i] : null;
+                const claimedBy = flag ? flag.claimedBy : null;
+
+                const myCards = flag && mySeat !== null ? flag.cards[mySeat] : [];
+                const oppCards = flag && mySeat !== null ? flag.cards[oppSeat] : [];
+
+                const myFull = myCards.length === 3;
+                const oppFull = oppCards.length === 3;
+
+                const droppable = !!flag && canPlayNow() && claimedBy === null && myCards.length < 3;
+
+                const flagDiv = document.createElement('div');
+                flagDiv.className = 'flag';
+                if (claimedBy === 0) flagDiv.classList.add('claimed-a');
+                if (claimedBy === 1) flagDiv.classList.add('claimed-b');
+
+                const header = document.createElement('div');
+                header.className = 'flag-header';
+                header.innerHTML = `<span>旗帜 ${i + 1}</span>`;
+
+                const claimed = document.createElement('span');
+                claimed.className = 'flag-claimed';
+                if (claimedBy === 0) { claimed.classList.add('a'); claimed.textContent = 'A 夺旗'; }
+                else if (claimedBy === 1) { claimed.classList.add('b'); claimed.textContent = 'B 夺旗'; }
+                else claimed.textContent = '未夺旗';
+                header.appendChild(claimed);
+
+                // 夺旗按钮（己方回合且己方满3张时显示，包括出牌后待确认时）
+                const claimBtn = document.createElement('button');
+                claimBtn.className = 'claim-btn';
+                claimBtn.textContent = '夺旗';
+                claimBtn.style.cssText = 'font-size: 12px; padding: 4px 8px; margin-left: 8px; background: #ff6b6b; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;';
+                // 只在己方回合（包括待确认状态）、旗帜未夺、且己方已满3张时显示夺旗按钮
+                const shouldShowClaimBtn = isMyTurn() && claimedBy === null && myCards && myCards.length === 3;
+                if (!shouldShowClaimBtn) {
+                    claimBtn.style.display = 'none';
+                } else {
+                    claimBtn.style.display = 'inline-block';
+                }
+                claimBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    claimFlag(i);
+                });
+                header.appendChild(claimBtn);
+
+                const oppRow = document.createElement('div');
+                oppRow.className = 'row';
+                const oppStack = renderStack(oppCards, false, i);
+                const oppForm = document.createElement('div');
+                oppForm.className = 'formation';
+                if (oppFull) {
+                    const f = evalFormation(oppCards);
+                    oppForm.textContent = `对手：${f.name}（${f.sum}）`;
+                }
+                oppRow.appendChild(oppStack);
+                oppRow.appendChild(oppForm);
+
+                const mid = document.createElement('div');
+                mid.className = 'mid';
+
+                const myRow = document.createElement('div');
+                myRow.className = 'row';
+                const myStack = renderStack(myCards, droppable, i);
+                const myForm = document.createElement('div');
+                myForm.className = 'formation';
+                if (myFull) {
+                    const f = evalFormation(myCards);
+                    myForm.textContent = `你：${f.name}（${f.sum}）`;
+                }
+                myRow.appendChild(myStack);
+                myRow.appendChild(myForm);
+
+                flagDiv.appendChild(header);
+                flagDiv.appendChild(oppRow);
+                flagDiv.appendChild(mid);
+                flagDiv.appendChild(myRow);
+                boardDiv.appendChild(flagDiv);
+            }
+        }
+
+        function renderStack(cards, droppable, flagIndex) {
+            const stack = document.createElement('div');
+            stack.className = 'stack';
+            if (droppable) stack.classList.add('droppable');
+            stack.dataset.flagIndex = String(flagIndex);
+
+            // drop handlers（只对我方可落点开启 droppable）
+            stack.addEventListener('dragover', (e) => {
+                if (!droppable) return;
+                e.preventDefault();
+            });
+            stack.addEventListener('drop', (e) => {
+                if (!droppable) return;
+                e.preventDefault();
+                const cardId = e.dataTransfer.getData('text/plain');
+                if (cardId) playCard(cardId, flagIndex);
+            });
+            stack.addEventListener('click', () => {
+                if (!droppable) return;
+                if (selectedCardId) playCard(selectedCardId, flagIndex);
+            });
+
+            const offset = 18; // must match --stack-offset (54 * 1/3)
+            for (let idx = 0; idx < (cards ? cards.length : 0); idx++) {
+                const c = cards[idx];
+                const holder = document.createElement('div');
+                holder.className = 'stack-card';
+                holder.style.top = `${idx * offset}px`;
+                holder.style.zIndex = String(idx + 1);
+
+                const el = renderCard(c, false);
+                // 叠放卡牌：缩小角标/中间数字，适配旗帜区域
+                const center = el.querySelector('.card-center');
+                if (center) center.style.fontSize = '20px';
+                const corners = el.querySelectorAll('.card-corner');
+                corners.forEach(x => x.style.fontSize = '12px');
+                holder.appendChild(el);
+                stack.appendChild(holder);
+            }
+            return stack;
+        }
+
+        function renderHand() {
+            handDiv.innerHTML = '';
+            if (!gameState || !gameState.hand) return;
+            const playable = canPlayNow();
+            for (const card of gameState.hand) {
+                const el = renderCard(card, playable);
+                if (selectedCardId === card.id) el.classList.add('selected');
+                handDiv.appendChild(el);
+            }
+        }
+
+        function renderCard(card, draggable) {
+            const meta = COLOR_META[card.color] || { name: card.color, css: 'gray' };
+            const el = document.createElement('div');
+            el.className = `card ${meta.css}`;
+            el.draggable = !!draggable;
+            el.dataset.cardId = card.id;
+            el.innerHTML = `
+                <div class="card-inner">
+                    <div class="card-corner tl">${card.value}</div>
+                    <div class="card-center">${card.value}</div>
+                    <div class="card-corner br">${card.value}</div>
+                </div>
+            `;
+
+            if (draggable) {
+                el.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', card.id);
+                });
+                el.addEventListener('click', () => {
+                    selectedCardId = (selectedCardId === card.id) ? null : card.id;
+                    renderHand();
+                });
+            }
+            return el;
+        }
+
+        function renderLog() {
+            logDiv.innerHTML = '';
+            const log = gameState ? (gameState.log || []) : [];
+            for (const item of log.slice().reverse()) {
+                const div = document.createElement('div');
+                div.className = 'log-item';
+                const t = item.t ? formatTime(item.t) : '';
+                div.innerHTML = `<div class="log-time">${t}</div><div>${item.msg || ''}</div>`;
+                logDiv.appendChild(div);
+            }
+        }
+
+        function playCard(cardId, flagIndex) {
+            if (!canPlayNow()) return;
+            selectedCardId = null;
+            socket.emit('game:playCard', { cardId, flagIndex });
+        }
+
+        function claimFlag(flagIndex) {
+            if (!isMyTurn()) {
+                alert('只能在你的回合夺旗');
+                return;
+            }
+            socket.emit('game:claimFlag', { flagIndex });
+        }
+
+        // 监听夺旗结果
+        socket.on('game:claimFlag-result', (data) => {
+            if (data.success) {
+                // 夺旗成功，状态会自动更新
+            } else {
+                alert(data.message || '无法夺旗');
+            }
+        });
+
+        function loadJoinPassword() {
+            try {
+                joinPassword = sessionStorage.getItem(`roomPass:${roomId}`) || '';
+            } catch (e) {
+                joinPassword = '';
+            }
+        }
+
+        function loadToken() {
+            try {
+                // 用 sessionStorage：同一浏览器打开多个标签页/窗口时不会共享 token，方便本地双开测试 A/B
+                // 刷新页面仍可保留 token 以重连
+                myToken = sessionStorage.getItem(`battlelineToken:${roomId}`) || '';
+            } catch (e) {
+                myToken = '';
+            }
+        }
+
+        function saveToken(token) {
+            myToken = token || '';
+            try {
+                if (myToken) sessionStorage.setItem(`battlelineToken:${roomId}`, myToken);
+            } catch (e) {
+                // ignore
+            }
+        }
+
+        function attemptJoin(passwordOverride) {
+            if (!roomId) return;
+            if (typeof passwordOverride === 'string') {
+                joinPassword = passwordOverride;
+                try {
+                    const key = `roomPass:${roomId}`;
+                    if (joinPassword) sessionStorage.setItem(key, joinPassword);
+                    else sessionStorage.removeItem(key);
+                } catch (e) {
+                    // ignore
+                }
+            }
+            loadToken();
+            socket.emit('join-room', { roomId: roomId, password: joinPassword || '', token: myToken || '' });
+        }
+
+        // 连接成功
+        socket.on('connect', () => {
+            statusDiv.textContent = '已连接到服务器';
+            statusDiv.className = 'status connected';
+            
+            if (roomId) {
+                loadJoinPassword();
+                loadToken();
+                attemptJoin();
+            } else {
+                alert('房间ID不存在，返回大厅');
+                window.location.href = '/lobby.html';
+            }
+        });
+
+        // 连接断开
+        socket.on('disconnect', () => {
+            statusDiv.textContent = '连接已断开';
+            statusDiv.className = 'status disconnected';
+        });
+
+        // 加入房间成功（从大厅跳转过来的情况）
+        socket.on('join-room-success', (data) => {
+            // 先更新本地状态（否则 openRoomSettings 会因为 isHost 还没更新而直接 return）
+            mySeat = data.seat;
+            saveToken(data.token);
+            isHost = !!data.isHost;
+            currentRoomInfo = {
+                ...data.roomInfo,
+                isHost: isHost
+            };
+            updateRoomDisplay(currentRoomInfo);
+
+            if (data.isNewHost && isHost) {
+                // 如果是新房间的房主，自动弹出设置弹窗
+                openRoomSettings(true);
+            }
+
+            // 拉取牌局状态
+            socket.emit('game:getState');
+        });
+
+        // 加入房间失败（关键：以前缺这个，所以加入失败会停在默认 0/2）
+        socket.on('join-room-error', (data) => {
+            const msg = (data && data.message) ? data.message : '加入房间失败';
+            alert('加入房间失败: ' + msg);
+            if (msg.includes('密码')) {
+                const input = window.prompt('请输入房间密码：', joinPassword || '');
+                if (input === null) {
+                    window.location.href = '/lobby.html';
+                    return;
+                }
+                attemptJoin(input);
+                return;
+            }
+            // 房间已满/不存在等情况，返回大厅
+            window.location.href = '/lobby.html';
+        });
+
+        // 房间信息更新
+        socket.on('room-info-updated', (data) => {
+            if (currentRoomInfo) {
+                currentRoomInfo.name = data.name;
+                currentRoomInfo.hasPassword = data.hasPassword;
+                updateRoomDisplay(currentRoomInfo);
+            }
+        });
+
+        // 玩家加入
+        socket.on('player-joined', (data) => {
+            if (currentRoomInfo) {
+                currentRoomInfo.playerCount = data.playerCount;
+                updatePlayerCount(data.playerCount);
+            }
+        });
+
+        // 玩家离开
+        socket.on('player-left', (data) => {
+            if (currentRoomInfo) {
+                currentRoomInfo.playerCount = data.playerCount;
+                updatePlayerCount(data.playerCount);
+            }
+        });
+
+        // 成为房主
+        socket.on('become-host', (data) => {
+            isHost = true;
+            if (currentRoomInfo) {
+                currentRoomInfo.isHost = true;
+                updateRoomDisplay(currentRoomInfo);
+            }
+            alert('您已成为房主');
+        });
+
+        // 房主变更
+        socket.on('host-changed', (data) => {
+            const newHostSeat = data && data.newHostSeat;
+            isHost = (mySeat !== null && newHostSeat === mySeat);
+            if (currentRoomInfo) {
+                currentRoomInfo.hostSeat = newHostSeat;
+                currentRoomInfo.isHost = isHost;
+                updateRoomDisplay(currentRoomInfo);
+            }
+        });
+
+        // 设置房间信息成功
+        socket.on('set-room-info-success', (data) => {
+            alert('房间信息已更新');
+            if (currentRoomInfo) {
+                currentRoomInfo.name = data.name;
+                currentRoomInfo.hasPassword = data.hasPassword;
+                updateRoomDisplay(currentRoomInfo);
+            }
+            closeRoomSettings();
+        });
+
+        // 设置房间信息失败
+        socket.on('set-room-info-error', (data) => {
+            alert('设置失败: ' + data.message);
+        });
+
+        socket.on('game:state', (state) => {
+            // state.seat 代表服务端视角 seat；以它为准
+            if (typeof state.seat === 'number') mySeat = state.seat;
+            gameState = state;
+            render();
+        });
+
+        socket.on('game:error', (data) => {
+            const msg = (data && data.message) ? data.message : '操作失败';
+            alert(msg);
+        });
+
+        // 更新房间显示
+        function updateRoomDisplay(info) {
+            roomIdDisplay.textContent = info.id;
+            roomNameElement.textContent = info.name || '未命名房间';
+
+            // 仅房主显示⚙️设置按钮
+            if (isHost) {
+                roomSettingsBtn.style.display = 'inline-flex';
+                roomSettingsBtn.disabled = false;
+            } else {
+                roomSettingsBtn.style.display = 'none';
+                roomSettingsBtn.disabled = true;
+            }
+
+            const seatLabel = (mySeat === 0) ? '玩家A' : (mySeat === 1) ? '玩家B' : '玩家';
+            if (isHost) {
+                identityElement.textContent = `${seatLabel}（房主）`;
+                identityElement.className = 'identity host';
+            } else {
+                identityElement.textContent = seatLabel;
+                identityElement.className = 'identity player';
+            }
+            
+            updatePlayerCount(info.playerCount);
+        }
+
+        // 更新玩家数量
+        function updatePlayerCount(count) {
+            playerCountElement.textContent = `${count}/2`;
+        }
+
+        // 打开房间设置弹窗（只有房主可用）
+        function openRoomSettings(firstSetup) {
+            if (!isHost) return;
+            isFirstSetupMode = !!firstSetup;
+
+            roomSettingsTitle.textContent = isFirstSetupMode ? '🎯 设置房间信息' : '⚙️ 房间设置';
+            roomSettingsDesc.textContent = isFirstSetupMode
+                ? '您是房主，请为房间设置名称和密码（可选）'
+                : '修改房间名称和密码（留空表示无密码）';
+
+            roomSettingsSkipBtn.style.display = isFirstSetupMode ? 'inline-block' : 'none';
+            roomSettingsCancelBtn.style.display = isFirstSetupMode ? 'none' : 'inline-block';
+
+            // 预填名称；密码不回显（安全），默认空表示“保持/清空由你决定”
+            settingsRoomNameInput.value = (currentRoomInfo && currentRoomInfo.name) ? currentRoomInfo.name : '';
+            settingsRoomPasswordInput.value = '';
+
+            roomSettingsModal.classList.add('show');
+            settingsRoomNameInput.focus();
+        }
+
+        function closeRoomSettings() {
+            roomSettingsModal.classList.remove('show');
+            isFirstSetupMode = false;
+            settingsRoomPasswordInput.value = '';
+        }
+
+        function skipFirstSetup() {
+            // 首次弹窗允许跳过（保持未命名、无密码）
+            closeRoomSettings();
+        }
+
+        function saveRoomSettings() {
+            if (!isHost || !roomId) {
+                alert('只有房主可以设置房间信息');
+                return;
+            }
+            const name = settingsRoomNameInput.value.trim();
+            const password = settingsRoomPasswordInput.value.trim();
+            socket.emit('set-room-info', {
+                roomId: roomId,
+                name,
+                password
+            });
+        }
+
+        // 离开房间
+        function leaveRoom() {
+            if (confirm('确定要离开房间吗？')) {
+                socket.emit('leave-room');
+                window.location.href = '/lobby.html';
+            }
+        }
+
+        // 回车保存（弹窗内）
+        settingsRoomNameInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                saveRoomSettings();
+            }
+        });
+
+        settingsRoomPasswordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                saveRoomSettings();
+            }
+        });
+
+        // 点击弹窗外侧关闭（非首次引导时）
+        roomSettingsModal.addEventListener('click', (e) => {
+            if (e.target === roomSettingsModal && !isFirstSetupMode) {
+                closeRoomSettings();
+            }
+        });
+    </script>
+</body>
+</html>
+

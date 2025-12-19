@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户A - 发送消息</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            max-width: 500px;
+            width: 90%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        .status {
+            margin-bottom: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .info {
+            margin-top: 30px;
+            color: #666;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>👤 用户A</h1>
+        <div id="status" class="status disconnected">未连接</div>
+        <button id="sendButton" onclick="sendMessage()">发送消息给用户B</button>
+        <div class="info">
+            <p>点击按钮后，用户B的屏幕会弹出"你好"</p>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const statusDiv = document.getElementById('status');
+        const sendButton = document.getElementById('sendButton');
+
+        // 连接成功
+        socket.on('connect', () => {
+            statusDiv.textContent = '已连接到服务器';
+            statusDiv.className = 'status connected';
+            sendButton.disabled = false;
+            console.log('连接成功，Socket ID:', socket.id);
+        });
+
+        // 连接断开
+        socket.on('disconnect', () => {
+            statusDiv.textContent = '连接已断开';
+            statusDiv.className = 'status disconnected';
+            sendButton.disabled = true;
+        });
+
+        // 发送消息函数
+        function sendMessage() {
+            socket.emit('send-message', {
+                message: '你好'
+            });
+            console.log('消息已发送');
+            
+            // 按钮点击反馈
+            sendButton.textContent = '已发送！';
+            setTimeout(() => {
+                sendButton.textContent = '发送消息给用户B';
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
+

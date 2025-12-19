@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battle Line - 游戏大厅</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .status {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .rooms-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .room-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f9f9f9;
+        }
+
+        .room-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .room-card.full {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .room-card.full:hover {
+            transform: none;
+            border-color: #e0e0e0;
+        }
+
+        .room-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .room-name {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .room-name.empty {
+            color: #999;
+            font-style: italic;
+        }
+
+        .room-lock {
+            font-size: 1.2em;
+        }
+
+        .room-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .room-id {
+            font-family: monospace;
+            background: #e0e0e0;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .players-count {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        /* 密码输入弹窗 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-content h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+
+        .modal-content input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .modal-buttons button {
+            margin: 0;
+        }
+
+        .modal-buttons button.cancel {
+            background: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Battle Line 游戏大厅</h1>
+        <div id="status" class="status disconnected">未连接</div>
+        <div id="roomsContainer" class="rooms-container">
+            <div class="empty-state">
+                <div class="empty-state-icon">⏳</div>
+                <p>加载中...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 密码输入弹窗 -->
+    <div id="passwordModal" class="modal">
+        <div class="modal-content">
+            <h2>输入房间密码</h2>
+            <input type="password" id="passwordInput" placeholder="请输入房间密码" autocomplete="off">
+            <div class="modal-buttons">
+                <button class="cancel" onclick="cancelPassword()">取消</button>
+                <button onclick="confirmPassword()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 注意：Socket.IO 默认会在 io() 时立刻连接，可能导致服务端在连接瞬间发出的 rooms-list
+        // 在监听器注册之前就被错过。这里用 autoConnect=false，先注册监听器再 connect。
+        const socket = io({ autoConnect: false });
+        const statusDiv = document.getElementById('status');
+        const roomsContainer = document.getElementById('roomsContainer');
+        const passwordModal = document.getElementById('passwordModal');
+        const passwordInput = document.getElementById('passwordInput');
+        
+        let selectedRoomId = null;
+        let roomsListReceived = false;
+
+        // 连接成功
+        socket.on('connect', () => {
+            statusDiv.textContent = '已连接到服务器';
+            statusDiv.className = 'status connected';
+            console.log('连接成功，Socket ID:', socket.id);
+            console.log('等待服务器发送房间列表...');
+            roomsListReceived = false;
+
+            // 主动向服务器拉取一次房间列表（避免错过服务端连接瞬间的 emit）
+            socket.emit('get-rooms-list');
+            
+            // 设置超时检测（5秒后如果还没收到房间列表，显示错误）
+            setTimeout(() => {
+                if (!roomsListReceived) {
+                    console.error('超时：5秒内未收到房间列表');
+                    roomsContainer.innerHTML = `
+                        <div class="empty-state" style="grid-column: 1 / -1;">
+                            <div class="empty-state-icon">⚠️</div>
+                            <p>加载房间列表超时</p>
+                            <p style="font-size: 14px; margin-top: 10px;">请刷新页面重试</p>
+                        </div>
+                    `;
+                }
+            }, 5000);
+        });
+
+        // 连接断开
+        socket.on('disconnect', () => {
+            statusDiv.textContent = '连接已断开';
+            statusDiv.className = 'status disconnected';
+        });
+
+        // 连接错误
+        socket.on('connect_error', (error) => {
+            console.error('连接错误:', error);
+            statusDiv.textContent = '连接失败: ' + error.message;
+            statusDiv.className = 'status disconnected';
+        });
+
+        // 接收房间列表
+        socket.on('rooms-list', (rooms) => {
+            console.log('收到房间列表:', rooms);
+            console.log('房间数量:', rooms.length);
+            roomsListReceived = true;
+            renderRooms(rooms);
+        });
+
+        // 渲染房间列表
+        function renderRooms(rooms) {
+            console.log('渲染房间列表，房间数:', rooms.length);
+            if (!rooms || rooms.length === 0) {
+                roomsContainer.innerHTML = `
+                    <div class="empty-state" style="grid-column: 1 / -1;">
+                        <div class="empty-state-icon">🏠</div>
+                        <p>暂无房间</p>
+                        <p style="font-size: 14px; margin-top: 10px;">可以加入任意空房间或创建新房间</p>
+                    </div>
+                `;
+                return;
+            }
+
+            roomsContainer.innerHTML = rooms.map(room => `
+                <div class="room-card ${room.isFull ? 'full' : ''}" 
+                     onclick="${room.isFull ? '' : `joinRoom('${room.id}', ${room.hasPassword})`}">
+                    <div class="room-header">
+                        <div class="room-name ${!room.name ? 'empty' : ''}">
+                            ${room.name || '未命名房间'}
+                        </div>
+                        ${room.hasPassword ? '<span class="room-lock">🔒</span>' : ''}
+                    </div>
+                    <div class="room-info">
+                        <span class="room-id">ID: ${room.id}</span>
+                        <span class="players-count">${room.playerCount}/2 人</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 加入房间
+        function joinRoom(roomId, hasPassword) {
+            selectedRoomId = roomId;
+            
+            if (hasPassword) {
+                passwordModal.classList.add('show');
+                passwordInput.focus();
+            } else {
+                goToRoom(roomId, '');
+            }
+        }
+
+        // 跳转到房间页面（真正的 join-room 在 game-room.html 里做，避免大厅 join 一次、房间页再 join 一次导致占坑/满员问题）
+        function goToRoom(roomId, password) {
+            try {
+                const key = `roomPass:${roomId}`;
+                if (password) {
+                    sessionStorage.setItem(key, password);
+                } else {
+                    sessionStorage.removeItem(key);
+                }
+            } catch (e) {
+                console.warn('sessionStorage 不可用，忽略:', e);
+            }
+            window.location.href = `/game-room.html?roomId=${roomId}`;
+        }
+
+        // 确认密码
+        function confirmPassword() {
+            const password = passwordInput.value;
+            if (selectedRoomId) {
+                passwordModal.classList.remove('show');
+                goToRoom(selectedRoomId, password);
+                passwordInput.value = '';
+                selectedRoomId = null;
+            }
+        }
+
+        // 取消密码输入
+        function cancelPassword() {
+            passwordModal.classList.remove('show');
+            passwordInput.value = '';
+            selectedRoomId = null;
+        }
+
+        // 回车确认密码
+        passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                confirmPassword();
+            }
+        });
+
+        // 点击弹窗外部关闭
+        passwordModal.addEventListener('click', (e) => {
+            if (e.target === passwordModal) {
+                cancelPassword();
+            }
+        });
+
+        // 所有监听器注册完毕后再发起连接，避免错过首包事件
+        socket.connect();
+    </script>
+</body>
+</html>
+
