@@ -197,23 +197,18 @@ function confirmPlay(game, seat) {
   return { ok: true };
 }
 
-// 获取所有已出现的牌（所有旗帜 + 己方手牌）
-function getVisibleCards(game, mySeat) {
+// 获取所有已公开的牌（仅包括所有旗帜上已出的牌，不包括任何手牌）
+function getPublicCards(game) {
   const visible = new Set();
   const key = (c) => `${c.color}-${c.value}`;
   
-  // 所有旗帜上的牌
+  // 只统计所有旗帜上已出的牌（这是唯一公开的信息）
   for (const flag of game.board) {
     for (const cards of flag.cards) {
       for (const card of cards) {
         visible.add(key(card));
       }
     }
-  }
-  
-  // 己方手牌
-  for (const card of game.hands[mySeat]) {
-    visible.add(key(card));
   }
   
   return visible;
@@ -237,10 +232,11 @@ function canClaimFlagEarly(game, seat, flagIndex) {
   // 评估己方阵型
   const myFormation = evaluateFormation(myCards);
   
-  // 获取所有未出现的牌（可能在对对手手牌或牌堆中）
-  const visible = getVisibleCards(game, seat);
+  // 获取所有已公开的牌（仅旗帜上的牌，不包括任何手牌）
+  const publicCards = getPublicCards(game);
   const allCards = createTroopDeck(); // 所有60张牌
-  const possibleCards = allCards.filter(c => !visible.has(`${c.color}-${c.value}`));
+  // 未公开的牌（可能在牌堆或任何玩家的手牌中）
+  const possibleCards = allCards.filter(c => !publicCards.has(`${c.color}-${c.value}`));
   
   // 对方需要补齐的牌数
   const need = 3 - oppCards.length;

@@ -211,16 +211,7 @@
         }
 
         .layout {
-            display: grid;
-            grid-template-columns: 1fr 320px;
-            gap: 20px;
-            align-items: start;
-        }
-
-        @media (max-width: 1100px) {
-            .layout {
-                grid-template-columns: 1fr;
-            }
+            display: block;
         }
 
         .turn-banner {
@@ -321,6 +312,25 @@
             outline-offset: 3px;
         }
 
+        .stack.claimed::after {
+            content: '🚩';
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            font-size: 24px;
+            z-index: 100;
+            pointer-events: none;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
         .stack-card {
             position: absolute;
             left: 0;
@@ -335,12 +345,6 @@
             cursor: default;
         }
 
-        .formation {
-            font-size: 11px;
-            color: #666;
-            text-align: center;
-            min-height: 16px;
-        }
 
         .mid {
             height: 6px;
@@ -363,6 +367,47 @@
             margin-bottom: 10px;
             color: #333;
             font-weight: bold;
+        }
+
+        .sort-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .sort-btn {
+            padding: 4px 12px;
+            font-size: 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #fff;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .sort-btn:hover {
+            background: #f5f5f5;
+            border-color: #aaa;
+        }
+
+        .hand.drag-over {
+            background: #f0f8ff;
+        }
+
+        .card.dragging {
+            opacity: 0.5;
+        }
+
+        .drop-indicator {
+            width: 3px;
+            height: 110px;
+            background: #667eea;
+            border-radius: 2px;
+            position: relative;
+            flex-shrink: 0;
+            box-shadow: 0 0 8px rgba(102, 126, 234, 0.6);
+            pointer-events: none;
+            z-index: 10;
         }
 
         .hand-meta {
@@ -421,14 +466,13 @@
         }
 
         .card-corner.tl {
-            top: 10px;
-            left: 10px;
+            top: 4px;
+            left: 6px;
         }
 
         .card-corner.br {
-            bottom: 10px;
-            right: 10px;
-            transform: rotate(180deg);
+            bottom: 4px;
+            right: 6px;
         }
 
         .card-center {
@@ -449,43 +493,6 @@
         .card.yellow { background: #f1c40f; border-color: #f1c40f; color: #111; }
         .card.purple { background: #9b59b6; border-color: #9b59b6; color: #fff; }
         .card.orange { background: #e67e22; border-color: #e67e22; color: #fff; }
-
-        .sidebar {
-            border-radius: 16px;
-            border: 2px solid #eee;
-            background: #fff;
-            padding: 14px;
-            position: sticky;
-            top: 16px;
-        }
-
-        .sidebar h3 {
-            margin: 0 0 10px 0;
-            color: #333;
-        }
-
-        .log {
-            max-height: 520px;
-            overflow: auto;
-            font-size: 12px;
-            color: #444;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .log-item {
-            padding: 8px 10px;
-            border-radius: 10px;
-            background: #f7f7f7;
-            border: 1px solid #eee;
-        }
-
-        .log-time {
-            color: #888;
-            font-size: 11px;
-            margin-bottom: 4px;
-        }
 
         /* 弹窗样式 */
         .modal {
@@ -576,17 +583,18 @@
                 <div class="hand-panel">
                     <div class="hand-header">
                         <div>你的手牌：<span id="handCount">0</span>/7</div>
-                        <div class="hand-meta">
-                            对手手牌：<span id="oppHandCount">0</span> ｜ 牌堆剩余：<span id="deckCount">0</span>
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div class="sort-buttons">
+                                <button class="sort-btn" id="sortByColor">按颜色排序</button>
+                                <button class="sort-btn" id="sortByValue">按数字排序</button>
+                            </div>
+                            <div class="hand-meta">
+                                对手手牌：<span id="oppHandCount">0</span> ｜ 牌堆剩余：<span id="deckCount">0</span>
+                            </div>
                         </div>
                     </div>
                     <div id="hand" class="hand"></div>
                 </div>
-            </div>
-
-            <div class="sidebar">
-                <h3>战报</h3>
-                <div id="log" class="log"></div>
             </div>
         </div>
     </div>
@@ -659,7 +667,8 @@
         const handCountSpan = document.getElementById('handCount');
         const oppHandCountSpan = document.getElementById('oppHandCount');
         const deckCountSpan = document.getElementById('deckCount');
-        const logDiv = document.getElementById('log');
+        const sortByColorBtn = document.getElementById('sortByColor');
+        const sortByValueBtn = document.getElementById('sortByValue');
 
         confirmBtn.addEventListener('click', () => {
             if (canConfirmNow()) {
@@ -667,11 +676,137 @@
             }
         });
 
-        function pad2(n) { return String(n).padStart(2, '0'); }
-        function formatTime(ts) {
-            const d = new Date(ts);
-            return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+        // 排序按钮
+        sortByColorBtn.addEventListener('click', () => {
+            if (!gameState || !gameState.hand) return;
+            const hand = [...gameState.hand];
+            const colorOrder = { 'R': 0, 'B': 1, 'G': 2, 'Y': 3, 'P': 4, 'O': 5 };
+            hand.sort((a, b) => {
+                const colorDiff = (colorOrder[a.color] || 99) - (colorOrder[b.color] || 99);
+                if (colorDiff !== 0) return colorDiff;
+                return a.value - b.value;
+            });
+            gameState.hand = hand;
+            renderHand();
+        });
+
+        sortByValueBtn.addEventListener('click', () => {
+            if (!gameState || !gameState.hand) return;
+            const hand = [...gameState.hand];
+            hand.sort((a, b) => {
+                if (a.value !== b.value) return a.value - b.value;
+                const colorOrder = { 'R': 0, 'B': 1, 'G': 2, 'Y': 3, 'P': 4, 'O': 5 };
+                return (colorOrder[a.color] || 99) - (colorOrder[b.color] || 99);
+            });
+            gameState.hand = hand;
+            renderHand();
+        });
+
+        // 为手牌区域添加拖拽排序支持（只在手牌区域内的卡片之间拖拽时生效）
+        let dropIndicator = null;
+        
+        function removeDropIndicator() {
+            if (dropIndicator && dropIndicator.parentElement) {
+                dropIndicator.remove();
+                dropIndicator = null;
+            }
         }
+        
+        function showDropIndicator(targetCardEl, insertBefore) {
+            removeDropIndicator();
+            dropIndicator = document.createElement('div');
+            dropIndicator.className = 'drop-indicator';
+            if (insertBefore) {
+                handDiv.insertBefore(dropIndicator, targetCardEl);
+            } else {
+                handDiv.insertBefore(dropIndicator, targetCardEl.nextSibling);
+            }
+        }
+        
+        handDiv.addEventListener('dragover', (e) => {
+            // 如果拖拽到旗帜区域，不处理（让旗帜区域的 drop 处理）
+            if (e.target.closest('.stack')) {
+                removeDropIndicator();
+                return;
+            }
+            const cardEl = e.target.closest('.card');
+            // 只有在手牌区域内才允许拖拽排序
+            if (cardEl && cardEl.parentElement === handDiv && cardEl.dataset.cardIndex) {
+                e.preventDefault();
+                handDiv.classList.add('drag-over');
+                
+                // 计算插入位置：根据鼠标在卡片上的位置决定插入到卡片前还是卡片后
+                const cardRect = cardEl.getBoundingClientRect();
+                const mouseX = e.clientX;
+                const cardCenterX = cardRect.left + cardRect.width / 2;
+                
+                // 如果鼠标在卡片左侧，插入到卡片前；否则插入到卡片后
+                const insertBefore = mouseX < cardCenterX;
+                showDropIndicator(cardEl, insertBefore);
+            } else if (e.target === handDiv || handDiv.contains(e.target)) {
+                // 如果鼠标在手牌区域但没有在卡片上，显示在末尾
+                e.preventDefault();
+                handDiv.classList.add('drag-over');
+                const cards = Array.from(handDiv.querySelectorAll('.card'));
+                if (cards.length > 0) {
+                    showDropIndicator(cards[cards.length - 1], false);
+                }
+            }
+        });
+        handDiv.addEventListener('dragleave', (e) => {
+            if (!handDiv.contains(e.relatedTarget)) {
+                handDiv.classList.remove('drag-over');
+                removeDropIndicator();
+            }
+        });
+        handDiv.addEventListener('drop', (e) => {
+            // 如果拖拽到旗帜区域，不处理（让旗帜区域的 drop 处理）
+            if (e.target.closest('.stack')) {
+                removeDropIndicator();
+                return;
+            }
+            e.preventDefault();
+            handDiv.classList.remove('drag-over');
+            removeDropIndicator();
+            
+            const sourceIndexStr = e.dataTransfer.getData('text/plain-card-index');
+            if (!sourceIndexStr) return; // 不是从手牌区域拖出的，可能是从其他地方
+            
+            const sourceIndex = parseInt(sourceIndexStr);
+            if (isNaN(sourceIndex)) return;
+            
+            // 确定目标位置
+            const cardEl = e.target.closest('.card');
+            let targetIndex;
+            
+            if (cardEl && cardEl.parentElement === handDiv && cardEl.dataset.cardIndex) {
+                // 如果放在卡片上，根据鼠标位置决定插入位置
+                const cardRect = cardEl.getBoundingClientRect();
+                const mouseX = e.clientX;
+                const cardCenterX = cardRect.left + cardRect.width / 2;
+                const cardIndex = parseInt(cardEl.dataset.cardIndex);
+                
+                // 如果鼠标在卡片左侧，插入到卡片前；否则插入到卡片后
+                targetIndex = mouseX < cardCenterX ? cardIndex : cardIndex + 1;
+            } else {
+                // 如果放在空白区域，插入到末尾
+                targetIndex = gameState.hand.length;
+            }
+            
+            // 调整目标索引（如果源索引在目标索引之前，需要减1）
+            if (sourceIndex < targetIndex) {
+                targetIndex--;
+            }
+            
+            if (sourceIndex === targetIndex) return;
+            
+            // 重新排列手牌
+            if (!gameState || !gameState.hand) return;
+            const card = gameState.hand[sourceIndex];
+            gameState.hand.splice(sourceIndex, 1);
+            gameState.hand.splice(targetIndex, 0, card);
+            renderHand();
+        });
 
         function evalFormation(cards) {
             if (!cards || cards.length !== 3) return { rank: 0, name: '未满', sum: 0, high: 0 };
@@ -749,7 +884,6 @@
 
             renderBoard();
             renderHand();
-            renderLog();
 
             // One-time winner popup
             if (gameState && gameState.over && lastWinnerShown !== gameState.winner) {
@@ -784,70 +918,50 @@
                 header.className = 'flag-header';
                 header.innerHTML = `<span>旗帜 ${i + 1}</span>`;
 
-                const claimed = document.createElement('span');
-                claimed.className = 'flag-claimed';
-                if (claimedBy === 0) { claimed.classList.add('a'); claimed.textContent = 'A 夺旗'; }
-                else if (claimedBy === 1) { claimed.classList.add('b'); claimed.textContent = 'B 夺旗'; }
-                else claimed.textContent = '未夺旗';
-                header.appendChild(claimed);
+                // 夺旗标志已通过旗帜图标显示，不再显示文字
 
                 // 夺旗按钮（己方回合且己方满3张时显示，包括出牌后待确认时）
                 const claimBtn = document.createElement('button');
                 claimBtn.className = 'claim-btn';
                 claimBtn.textContent = '夺旗';
-                claimBtn.style.cssText = 'font-size: 12px; padding: 4px 8px; margin-left: 8px; background: #ff6b6b; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;';
+                claimBtn.style.cssText = 'font-size: 12px; padding: 4px 8px; margin: 8px auto 0; display: block; background: #ff6b6b; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;';
                 // 只在己方回合（包括待确认状态）、旗帜未夺、且己方已满3张时显示夺旗按钮
                 const shouldShowClaimBtn = isMyTurn() && claimedBy === null && myCards && myCards.length === 3;
                 if (!shouldShowClaimBtn) {
                     claimBtn.style.display = 'none';
-                } else {
-                    claimBtn.style.display = 'inline-block';
                 }
                 claimBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     claimFlag(i);
                 });
-                header.appendChild(claimBtn);
 
                 const oppRow = document.createElement('div');
                 oppRow.className = 'row';
-                const oppStack = renderStack(oppCards, false, i);
-                const oppForm = document.createElement('div');
-                oppForm.className = 'formation';
-                if (oppFull) {
-                    const f = evalFormation(oppCards);
-                    oppForm.textContent = `对手：${f.name}（${f.sum}）`;
-                }
+                const oppStack = renderStack(oppCards, false, i, claimedBy === oppSeat);
                 oppRow.appendChild(oppStack);
-                oppRow.appendChild(oppForm);
 
                 const mid = document.createElement('div');
                 mid.className = 'mid';
 
                 const myRow = document.createElement('div');
                 myRow.className = 'row';
-                const myStack = renderStack(myCards, droppable, i);
-                const myForm = document.createElement('div');
-                myForm.className = 'formation';
-                if (myFull) {
-                    const f = evalFormation(myCards);
-                    myForm.textContent = `你：${f.name}（${f.sum}）`;
-                }
+                const myStack = renderStack(myCards, droppable, i, claimedBy === mySeat);
                 myRow.appendChild(myStack);
-                myRow.appendChild(myForm);
 
                 flagDiv.appendChild(header);
                 flagDiv.appendChild(oppRow);
                 flagDiv.appendChild(mid);
                 flagDiv.appendChild(myRow);
+                flagDiv.appendChild(claimBtn);
                 boardDiv.appendChild(flagDiv);
             }
         }
 
-        function renderStack(cards, droppable, flagIndex) {
+        function renderStack(cards, droppable, flagIndex, isClaimed) {
             const stack = document.createElement('div');
             stack.className = 'stack';
             if (droppable) stack.classList.add('droppable');
+            if (isClaimed) stack.classList.add('claimed');
             stack.dataset.flagIndex = String(flagIndex);
 
             // drop handlers（只对我方可落点开启 droppable）
@@ -890,19 +1004,21 @@
             handDiv.innerHTML = '';
             if (!gameState || !gameState.hand) return;
             const playable = canPlayNow();
-            for (const card of gameState.hand) {
-                const el = renderCard(card, playable);
+            gameState.hand.forEach((card, index) => {
+                const el = renderCard(card, playable, index);
                 if (selectedCardId === card.id) el.classList.add('selected');
                 handDiv.appendChild(el);
-            }
+            });
+
         }
 
-        function renderCard(card, draggable) {
+        function renderCard(card, draggable, cardIndex) {
             const meta = COLOR_META[card.color] || { name: card.color, css: 'gray' };
             const el = document.createElement('div');
             el.className = `card ${meta.css}`;
-            el.draggable = !!draggable;
+            el.draggable = true; // 始终可拖拽（用于排序和出牌）
             el.dataset.cardId = card.id;
+            if (cardIndex !== undefined) el.dataset.cardIndex = String(cardIndex);
             el.innerHTML = `
                 <div class="card-inner">
                     <div class="card-corner tl">${card.value}</div>
@@ -911,28 +1027,25 @@
                 </div>
             `;
 
-            if (draggable) {
-                el.addEventListener('dragstart', (e) => {
-                    e.dataTransfer.setData('text/plain', card.id);
-                });
-                el.addEventListener('click', () => {
-                    selectedCardId = (selectedCardId === card.id) ? null : card.id;
-                    renderHand();
-                });
-            }
+            el.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', card.id);
+                if (cardIndex !== undefined) {
+                    e.dataTransfer.setData('text/plain-card-index', String(cardIndex));
+                }
+                el.classList.add('dragging');
+            });
+            el.addEventListener('dragend', () => {
+                el.classList.remove('dragging');
+                handDiv.classList.remove('drag-over');
+                // 移除拖拽指示器（如果还在）
+                removeDropIndicator();
+            });
+            el.addEventListener('click', () => {
+                selectedCardId = (selectedCardId === card.id) ? null : card.id;
+                renderHand();
+            });
+            
             return el;
-        }
-
-        function renderLog() {
-            logDiv.innerHTML = '';
-            const log = gameState ? (gameState.log || []) : [];
-            for (const item of log.slice().reverse()) {
-                const div = document.createElement('div');
-                div.className = 'log-item';
-                const t = item.t ? formatTime(item.t) : '';
-                div.innerHTML = `<div class="log-time">${t}</div><div>${item.msg || ''}</div>`;
-                logDiv.appendChild(div);
-            }
         }
 
         function playCard(cardId, flagIndex) {
