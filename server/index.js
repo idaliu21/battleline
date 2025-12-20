@@ -17,6 +17,11 @@ const io = new Server(server, {
 // 提供静态文件服务（前端页面）
 app.use(express.static(path.join(__dirname, '../client')));
 
+// Ping 端点：用于保持服务器活跃（防止因无 HTTP 流量而休眠）
+app.get('/ping', (req, res) => {
+  res.json({ status: 'ok', timestamp: Date.now() });
+});
+
 // 房间管理系统
 const rooms = new Map(); // roomId -> Room对象
 const users = new Map(); // socketId -> User对象

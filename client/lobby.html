@@ -245,7 +245,13 @@
     <script>
         // 注意：Socket.IO 默认会在 io() 时立刻连接，可能导致服务端在连接瞬间发出的 rooms-list
         // 在监听器注册之前就被错过。这里用 autoConnect=false，先注册监听器再 connect。
-        const socket = io({ autoConnect: false });
+        const socket = io({
+            autoConnect: false,
+            reconnection: true,
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            reconnectionAttempts: Infinity
+        });
         const statusDiv = document.getElementById('status');
         const roomsContainer = document.getElementById('roomsContainer');
         const passwordModal = document.getElementById('passwordModal');
@@ -282,8 +288,16 @@
 
         // 连接断开
         socket.on('disconnect', () => {
-            statusDiv.textContent = '连接已断开';
+            statusDiv.textContent = '连接已断开，正在尝试重连...';
             statusDiv.className = 'status disconnected';
+        });
+
+        // 重连成功
+        socket.on('reconnect', () => {
+            statusDiv.textContent = '已重新连接到服务器';
+            statusDiv.className = 'status connected';
+            // 重新拉取房间列表
+            socket.emit('get-rooms-list');
         });
 
         // 连接错误
@@ -292,6 +306,22 @@
             statusDiv.textContent = '连接失败: ' + error.message;
             statusDiv.className = 'status disconnected';
         });
+
+        // 定期 ping 服务器（每5分钟），防止服务器因无HTTP流量而休眠
+        const PING_INTERVAL_MS = 5 * 60 * 1000; // 5分钟
+        function pingServer() {
+            fetch('/ping')
+                .then(res => res.json())
+                .then(data => {
+                    console.log('Ping成功:', data);
+                })
+                .catch(err => {
+                    console.error('Ping失败:', err);
+                });
+        }
+        // 立即ping一次，然后每5分钟ping一次
+        pingServer();
+        setInterval(pingServer, PING_INTERVAL_MS);
 
         // 接收房间列表
         socket.on('rooms-list', (rooms) => {
