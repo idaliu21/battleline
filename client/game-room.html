@@ -218,10 +218,10 @@
             background: #f3f5ff;
             border: 2px solid #dbe2ff;
             border-radius: 12px;
-            padding: 12px 14px;
+            padding: 8px 12px;
             color: #2c3e50;
             font-weight: bold;
-            margin-bottom: 12px;
+            font-size: 14px;
         }
 
         .turn-banner.your-turn {
@@ -631,20 +631,19 @@
 
         <div class="layout">
             <div>
-                <div id="turnBanner" class="turn-banner">等待牌局开始...</div>
                 <div id="board" class="board"></div>
 
                 <div class="hand-area">
                     <div class="hand-panel">
                         <div class="hand-header">
-                            <div>你的手牌：<span id="handCount">0</span>/7</div>
+                            <div id="turnBanner" class="turn-banner">等待牌局开始...</div>
                             <div style="display: flex; align-items: center; gap: 12px;">
                                 <div class="sort-buttons">
                                     <button class="sort-btn" id="sortByColor">按颜色排序</button>
                                     <button class="sort-btn" id="sortByValue">按数字排序</button>
                                 </div>
                                 <div class="hand-meta">
-                                    牌堆剩余：<span id="deckCount">0</span>
+                                    剩余：<span id="deckCount">0</span>
                                 </div>
                             </div>
                         </div>
@@ -714,6 +713,7 @@
         let lastWinnerShown = null;
         let handSortMode = null; // 'color', 'value', or null (no sort)
         let newlyDrawnCards = new Set(); // 新摸的牌的ID集合
+        let newlyDrawnCardsTimeout = null; // 清除高亮的定时器
 
         const COLOR_META = {
             R: { name: '红', css: 'red' },
@@ -728,7 +728,6 @@
         const confirmBtn = document.getElementById('confirmBtn');
         const boardDiv = document.getElementById('board');
         const handDiv = document.getElementById('hand');
-        const handCountSpan = document.getElementById('handCount');
         const deckCountSpan = document.getElementById('deckCount');
         const sortByColorBtn = document.getElementById('sortByColor');
         const sortByValueBtn = document.getElementById('sortByValue');
@@ -911,17 +910,16 @@
         function render() {
             // Turn banner
             if (!gameState) {
-                turnBanner.textContent = '等待牌局开始（需要两名玩家加入）...';
+                turnBanner.textContent = '等待牌局开始';
                 turnBanner.classList.remove('your-turn');
                 confirmBtn.disabled = true;
             } else if (gameState.over) {
-                const w = gameState.winner === 0 ? 'A' : 'B';
                 const you = mySeat === gameState.winner;
-                turnBanner.textContent = `游戏结束：胜者 玩家${w}（${you ? '你赢了' : '你输了'}）`;
+                turnBanner.textContent = you ? '游戏结束：你赢了' : '游戏结束：你输了';
                 turnBanner.classList.remove('your-turn');
                 confirmBtn.disabled = true;
             } else if (canConfirmNow()) {
-                turnBanner.textContent = '请确认你的出牌，然后轮到对手';
+                turnBanner.textContent = '请确认出牌';
                 turnBanner.classList.add('your-turn');
                 confirmBtn.disabled = false;
             } else if (canPlayNow()) {
@@ -936,21 +934,19 @@
                     }
                 }
                 if (hasFullFlag) {
-                    turnBanner.textContent = '轮到你：可以选择出牌或点击"夺旗"按钮提前判定夺旗';
+                    turnBanner.textContent = '轮到你：可出牌或夺旗';
                 } else {
-                    turnBanner.textContent = '轮到你：请选择一张手牌并放到任意旗帜（己方未满 3 张）';
+                    turnBanner.textContent = '轮到你：请出牌';
                 }
                 turnBanner.classList.add('your-turn');
                 confirmBtn.disabled = true;
             } else {
-                turnBanner.textContent = '等待对手出牌...';
+                turnBanner.textContent = '等待对手出牌';
                 turnBanner.classList.remove('your-turn');
                 confirmBtn.disabled = true;
             }
 
             // Numbers
-            const handCount = gameState ? (gameState.hand ? gameState.hand.length : 0) : 0;
-            handCountSpan.textContent = String(handCount);
             deckCountSpan.textContent = String(gameState ? gameState.deckCount : 0);
 
             renderBoard();
@@ -1363,15 +1359,42 @@
             if (gameState && gameState.hand && state.hand) {
                 const oldCardIds = new Set(gameState.hand.map(c => c.id));
                 const newCards = state.hand.filter(c => !oldCardIds.has(c.id));
-                newlyDrawnCards = new Set(newCards.map(c => c.id));
                 
-                // 3秒后自动清除高亮
-                setTimeout(() => {
+                // 只有在真正有新牌时才标记（避免因为排序等原因误判）
+                // 并且手牌数量应该增加（确保是摸牌而不是其他操作）
+                if (newCards.length > 0 && state.hand.length > gameState.hand.length) {
+                    // 清除之前的定时器
+                    if (newlyDrawnCardsTimeout) {
+                        clearTimeout(newlyDrawnCardsTimeout);
+                        newlyDrawnCardsTimeout = null;
+                    }
+                    // 只标记这次新摸的牌（重新设置Set，替换之前的标记）
+                    newlyDrawnCards = new Set(newCards.map(c => c.id));
+                    
+                    // 3秒后自动清除高亮
+                    newlyDrawnCardsTimeout = setTimeout(() => {
+                        newlyDrawnCards.clear();
+                        newlyDrawnCardsTimeout = null;
+                        renderHand();
+                    }, 3000);
+                } else if (newCards.length === 0 && state.hand.length === gameState.hand.length) {
+                    // 如果没有新牌且手牌数量没变（可能是排序或其他操作），不清除现有高亮，让定时器自然清除
+                    // 但如果定时器已过期，需要立即清除
+                    // 这里不做操作，让之前的定时器继续工作
+                } else {
+                    // 如果手牌数量减少（出牌），清除所有新牌标记
+                    if (newlyDrawnCardsTimeout) {
+                        clearTimeout(newlyDrawnCardsTimeout);
+                        newlyDrawnCardsTimeout = null;
+                    }
                     newlyDrawnCards.clear();
-                    renderHand();
-                }, 3000);
+                }
             } else if (!gameState) {
                 // 首次加载，清空新摸牌标记
+                if (newlyDrawnCardsTimeout) {
+                    clearTimeout(newlyDrawnCardsTimeout);
+                    newlyDrawnCardsTimeout = null;
+                }
                 newlyDrawnCards.clear();
             }
             
