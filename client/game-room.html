@@ -232,7 +232,8 @@
         .board {
             display: grid;
             grid-template-columns: repeat(9, minmax(92px, 1fr));
-            gap: 10px;
+            row-gap: 10px;
+            column-gap: 1px;
             padding: 14px;
             border-radius: 16px;
             background: #f9f9f9;
@@ -345,6 +346,14 @@
             cursor: default;
         }
 
+        .stack-card .card.last-played {
+            outline: 3px solid #ffd700 !important;
+            outline-offset: -3px !important;
+            box-shadow: 0 0 0 3px #ffd700, 0 4px 12px rgba(255, 215, 0, 0.8) !important;
+            animation: pulse-highlight 1.5s ease-in-out infinite;
+            z-index: 100 !important;
+        }
+
 
         .mid {
             height: 6px;
@@ -352,8 +361,15 @@
             background: linear-gradient(90deg, rgba(102, 126, 234, 0.35), rgba(245, 87, 108, 0.35));
         }
 
-        .hand-panel {
+        .hand-area {
+            display: flex;
+            align-items: stretch;
+            gap: 14px;
             margin-top: 14px;
+        }
+
+        .hand-panel {
+            flex: 1;
             border-radius: 16px;
             border: 2px solid #eee;
             background: #fff;
@@ -390,12 +406,37 @@
             border-color: #aaa;
         }
 
+        #confirmBtn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background: #ccc !important;
+        }
+
+        #confirmBtn:not(:disabled):hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
         .hand.drag-over {
             background: #f0f8ff;
         }
 
         .card.dragging {
             opacity: 0.5;
+        }
+
+        .card.last-played {
+            box-shadow: 0 0 0 3px #ffd700, 0 4px 12px rgba(255, 215, 0, 0.5) !important;
+            animation: pulse-highlight 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-highlight {
+            0%, 100% {
+                box-shadow: 0 0 0 3px #ffd700, 0 4px 12px rgba(255, 215, 0, 0.5) !important;
+            }
+            50% {
+                box-shadow: 0 0 0 4px #ffd700, 0 6px 16px rgba(255, 215, 0, 0.7) !important;
+            }
         }
 
         .drop-indicator {
@@ -423,8 +464,8 @@
         }
 
         .card {
-            width: 78px;
-            height: 110px;
+            width: 68px;
+            height: 100px;
             border-radius: 14px;
             border: 2px solid #e8e8e8;
             background: #fff;
@@ -449,6 +490,22 @@
         .card.selected {
             outline: 3px solid rgba(102, 126, 234, 0.35);
             border-color: #667eea;
+        }
+
+        .card.newly-drawn {
+            animation: newlyDrawnPulse 1s ease-in-out 3;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.6), 0 4px 12px rgba(76, 175, 80, 0.4);
+        }
+
+        @keyframes newlyDrawnPulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.6), 0 4px 12px rgba(76, 175, 80, 0.4);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 4px rgba(76, 175, 80, 0.8), 0 6px 16px rgba(76, 175, 80, 0.6);
+            }
         }
 
         .card-inner {
@@ -575,25 +632,25 @@
         <div class="layout">
             <div>
                 <div id="turnBanner" class="turn-banner">等待牌局开始...</div>
-                <div id="confirmBtnContainer" style="display: none; margin-bottom: 12px; text-align: center;">
-                    <button id="confirmBtn" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 12px 32px; font-size: 16px; border-radius: 8px; cursor: pointer; font-weight: bold;">确定</button>
-                </div>
                 <div id="board" class="board"></div>
 
-                <div class="hand-panel">
-                    <div class="hand-header">
-                        <div>你的手牌：<span id="handCount">0</span>/7</div>
-                        <div style="display: flex; align-items: center; gap: 12px;">
-                            <div class="sort-buttons">
-                                <button class="sort-btn" id="sortByColor">按颜色排序</button>
-                                <button class="sort-btn" id="sortByValue">按数字排序</button>
-                            </div>
-                            <div class="hand-meta">
-                                对手手牌：<span id="oppHandCount">0</span> ｜ 牌堆剩余：<span id="deckCount">0</span>
+                <div class="hand-area">
+                    <div class="hand-panel">
+                        <div class="hand-header">
+                            <div>你的手牌：<span id="handCount">0</span>/7</div>
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <div class="sort-buttons">
+                                    <button class="sort-btn" id="sortByColor">按颜色排序</button>
+                                    <button class="sort-btn" id="sortByValue">按数字排序</button>
+                                </div>
+                                <div class="hand-meta">
+                                    对手手牌：<span id="oppHandCount">0</span> ｜ 牌堆剩余：<span id="deckCount">0</span>
+                                </div>
                             </div>
                         </div>
+                        <div id="hand" class="hand"></div>
                     </div>
-                    <div id="hand" class="hand"></div>
+                    <button id="confirmBtn" disabled style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 0; font-size: 24px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 50px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s; align-self: stretch;">✓</button>
                 </div>
             </div>
         </div>
@@ -655,6 +712,8 @@
         let gameState = null;
         let selectedCardId = null;
         let lastWinnerShown = null;
+        let handSortMode = null; // 'color', 'value', or null (no sort)
+        let newlyDrawnCards = new Set(); // 新摸的牌的ID集合
 
         const COLOR_META = {
             R: { name: '红', css: 'red' },
@@ -666,7 +725,6 @@
         };
 
         const turnBanner = document.getElementById('turnBanner');
-        const confirmBtnContainer = document.getElementById('confirmBtnContainer');
         const confirmBtn = document.getElementById('confirmBtn');
         const boardDiv = document.getElementById('board');
         const handDiv = document.getElementById('hand');
@@ -682,29 +740,38 @@
             }
         });
 
+        // 排序函数
+        function sortHand(hand, mode) {
+            if (!hand || !mode) return hand;
+            const sorted = [...hand];
+            const colorOrder = { 'R': 0, 'B': 1, 'G': 2, 'Y': 3, 'P': 4, 'O': 5 };
+            if (mode === 'color') {
+                sorted.sort((a, b) => {
+                    const colorDiff = (colorOrder[a.color] || 99) - (colorOrder[b.color] || 99);
+                    if (colorDiff !== 0) return colorDiff;
+                    return a.value - b.value;
+                });
+            } else if (mode === 'value') {
+                sorted.sort((a, b) => {
+                    if (a.value !== b.value) return a.value - b.value;
+                    return (colorOrder[a.color] || 99) - (colorOrder[b.color] || 99);
+                });
+            }
+            return sorted;
+        }
+
         // 排序按钮
         sortByColorBtn.addEventListener('click', () => {
             if (!gameState || !gameState.hand) return;
-            const hand = [...gameState.hand];
-            const colorOrder = { 'R': 0, 'B': 1, 'G': 2, 'Y': 3, 'P': 4, 'O': 5 };
-            hand.sort((a, b) => {
-                const colorDiff = (colorOrder[a.color] || 99) - (colorOrder[b.color] || 99);
-                if (colorDiff !== 0) return colorDiff;
-                return a.value - b.value;
-            });
-            gameState.hand = hand;
+            handSortMode = 'color';
+            gameState.hand = sortHand(gameState.hand, handSortMode);
             renderHand();
         });
 
         sortByValueBtn.addEventListener('click', () => {
             if (!gameState || !gameState.hand) return;
-            const hand = [...gameState.hand];
-            hand.sort((a, b) => {
-                if (a.value !== b.value) return a.value - b.value;
-                const colorOrder = { 'R': 0, 'B': 1, 'G': 2, 'Y': 3, 'P': 4, 'O': 5 };
-                return (colorOrder[a.color] || 99) - (colorOrder[b.color] || 99);
-            });
-            gameState.hand = hand;
+            handSortMode = 'value';
+            gameState.hand = sortHand(gameState.hand, handSortMode);
             renderHand();
         });
 
@@ -847,17 +914,17 @@
             if (!gameState) {
                 turnBanner.textContent = '等待牌局开始（需要两名玩家加入）...';
                 turnBanner.classList.remove('your-turn');
-                confirmBtnContainer.style.display = 'none';
+                confirmBtn.disabled = true;
             } else if (gameState.over) {
                 const w = gameState.winner === 0 ? 'A' : 'B';
                 const you = mySeat === gameState.winner;
                 turnBanner.textContent = `游戏结束：胜者 玩家${w}（${you ? '你赢了' : '你输了'}）`;
                 turnBanner.classList.remove('your-turn');
-                confirmBtnContainer.style.display = 'none';
+                confirmBtn.disabled = true;
             } else if (canConfirmNow()) {
                 turnBanner.textContent = '请确认你的出牌，然后轮到对手';
                 turnBanner.classList.add('your-turn');
-                confirmBtnContainer.style.display = 'block';
+                confirmBtn.disabled = false;
             } else if (canPlayNow()) {
                 // 检查是否有旗帜已满3张可以夺旗
                 let hasFullFlag = false;
@@ -875,11 +942,11 @@
                     turnBanner.textContent = '轮到你：请选择一张手牌并放到任意旗帜（己方未满 3 张）';
                 }
                 turnBanner.classList.add('your-turn');
-                confirmBtnContainer.style.display = 'none';
+                confirmBtn.disabled = true;
             } else {
                 turnBanner.textContent = '等待对手出牌...';
                 turnBanner.classList.remove('your-turn');
-                confirmBtnContainer.style.display = 'none';
+                confirmBtn.disabled = true;
             }
 
             // Numbers
@@ -943,7 +1010,10 @@
 
                 const oppRow = document.createElement('div');
                 oppRow.className = 'row';
-                const oppStack = renderStack(oppCards, false, i, claimedBy === oppSeat);
+                const lastPlayedBy = flag && flag.hasOwnProperty('lastPlayedBy') ? flag.lastPlayedBy : (flag ? flag.lastPlayedBy : null);
+                // 如果对手在上一轮出了牌，高亮对手最后出的牌
+                const isOppLastPlayed = lastPlayedBy !== null && lastPlayedBy !== undefined && lastPlayedBy === oppSeat && oppCards.length > 0;
+                const oppStack = renderStack(oppCards, false, i, claimedBy === oppSeat, isOppLastPlayed);
                 oppRow.appendChild(oppStack);
 
                 const mid = document.createElement('div');
@@ -951,7 +1021,7 @@
 
                 const myRow = document.createElement('div');
                 myRow.className = 'row';
-                const myStack = renderStack(myCards, droppable, i, claimedBy === mySeat);
+                const myStack = renderStack(myCards, droppable, i, claimedBy === mySeat, false);
                 myRow.appendChild(myStack);
 
                 flagDiv.appendChild(header);
@@ -963,7 +1033,7 @@
             }
         }
 
-        function renderStack(cards, droppable, flagIndex, isClaimed) {
+        function renderStack(cards, droppable, flagIndex, isClaimed, highlightLastCard) {
             const stack = document.createElement('div');
             stack.className = 'stack';
             if (droppable) stack.classList.add('droppable');
@@ -981,9 +1051,13 @@
                 const cardId = e.dataTransfer.getData('text/plain');
                 if (cardId) playCard(cardId, flagIndex);
             });
-            stack.addEventListener('click', () => {
+            stack.addEventListener('click', (e) => {
                 if (!droppable) return;
-                if (selectedCardId) playCard(selectedCardId, flagIndex);
+                if (selectedCardId) {
+                    // 阻止事件冒泡，避免触发卡牌的click事件
+                    e.stopPropagation();
+                    playCard(selectedCardId, flagIndex);
+                }
             });
 
             const offset = 18; // must match --stack-offset (54 * 1/3)
@@ -995,11 +1069,16 @@
                 holder.style.zIndex = String(idx + 1);
 
                 const el = renderCard(c, false);
+                // 如果是最后一张牌且需要高亮（对手上一轮的出牌），添加高亮样式
+                if (highlightLastCard && idx === cards.length - 1) {
+                    el.classList.add('last-played');
+                }
                 // 叠放卡牌：缩小角标/中间数字，适配旗帜区域
                 const center = el.querySelector('.card-center');
                 if (center) center.style.fontSize = '20px';
                 const corners = el.querySelectorAll('.card-corner');
                 corners.forEach(x => x.style.fontSize = '12px');
+                // stack内的卡牌没有cardIndex，所以不会有click事件（选择逻辑）
                 holder.appendChild(el);
                 stack.appendChild(holder);
             }
@@ -1009,10 +1088,17 @@
         function renderHand() {
             handDiv.innerHTML = '';
             if (!gameState || !gameState.hand) return;
+            
+            // 如果设置了排序模式，应用排序
+            if (handSortMode) {
+                gameState.hand = sortHand(gameState.hand, handSortMode);
+            }
+            
             const playable = canPlayNow();
             gameState.hand.forEach((card, index) => {
                 const el = renderCard(card, playable, index);
                 if (selectedCardId === card.id) el.classList.add('selected');
+                if (newlyDrawnCards.has(card.id)) el.classList.add('newly-drawn');
                 handDiv.appendChild(el);
             });
 
@@ -1046,10 +1132,13 @@
                 // 移除拖拽指示器（如果还在）
                 removeDropIndicator();
             });
-            el.addEventListener('click', () => {
-                selectedCardId = (selectedCardId === card.id) ? null : card.id;
-                renderHand();
-            });
+            // 只有在手牌区域（cardIndex不为undefined）才添加选择逻辑
+            if (cardIndex !== undefined) {
+                el.addEventListener('click', () => {
+                    selectedCardId = (selectedCardId === card.id) ? null : card.id;
+                    renderHand();
+                });
+            }
             
             return el;
         }
@@ -1271,7 +1360,28 @@
         socket.on('game:state', (state) => {
             // state.seat 代表服务端视角 seat；以它为准
             if (typeof state.seat === 'number') mySeat = state.seat;
+            
+            // 检测新摸的牌：对比新旧手牌，找出新增的牌
+            if (gameState && gameState.hand && state.hand) {
+                const oldCardIds = new Set(gameState.hand.map(c => c.id));
+                const newCards = state.hand.filter(c => !oldCardIds.has(c.id));
+                newlyDrawnCards = new Set(newCards.map(c => c.id));
+                
+                // 3秒后自动清除高亮
+                setTimeout(() => {
+                    newlyDrawnCards.clear();
+                    renderHand();
+                }, 3000);
+            } else if (!gameState) {
+                // 首次加载，清空新摸牌标记
+                newlyDrawnCards.clear();
+            }
+            
             gameState = state;
+            // 如果设置了排序模式，在收到新状态后应用排序
+            if (handSortMode && gameState.hand) {
+                gameState.hand = sortHand(gameState.hand, handSortMode);
+            }
             render();
         });
 

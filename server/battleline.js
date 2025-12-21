@@ -242,11 +242,31 @@ function canClaimFlagEarly(game, seat, flagIndex) {
   const need = 3 - oppCards.length;
   if (need <= 0) return { ok: false, error: '对方已满3张，应自动判定' };
   
+  // 如果未公开的牌数量不足，对方无法补齐，可以夺旗
+  if (possibleCards.length < need) {
+    return { ok: true, canClaim: true };
+  }
+  
   // 生成所有可能的补牌组合（从可能的牌中选need张）
+  // 优化：如果需要生成的组合太多，使用更智能的检查方法
   function combinations(arr, k) {
     if (k === 0) return [[]];
     if (k > arr.length) return [];
     if (k === arr.length) return [arr];
+    // 如果组合数太大（超过10000），返回空数组，改用其他方法检查
+    const maxCombinations = 10000;
+    const count = (n, k) => {
+      if (k > n) return 0;
+      if (k === 0 || k === n) return 1;
+      let result = 1;
+      for (let i = 0; i < k; i++) {
+        result = result * (n - i) / (i + 1);
+      }
+      return result;
+    };
+    if (count(arr.length, k) > maxCombinations) {
+      return null; // 返回null表示组合数太多，需要改用其他方法
+    }
     const [first, ...rest] = arr;
     const withFirst = combinations(rest, k - 1).map(c => [first, ...c]);
     const withoutFirst = combinations(rest, k);
@@ -256,13 +276,68 @@ function canClaimFlagEarly(game, seat, flagIndex) {
   const possibleCompletions = combinations(possibleCards, need);
   let bestOppFormation = null;
   
-  // 找出对方所有可能完成组合中的最强阵型
-  for (const completion of possibleCompletions) {
-    const completeCards = [...oppCards, ...completion];
-    const formation = evaluateFormation(completeCards);
-    
-    if (!bestOppFormation || compareFormations(bestOppFormation, formation) < 0) {
-      bestOppFormation = formation;
+  if (possibleCompletions === null) {
+    // 组合数太多，使用启发式方法：只检查可能形成最强阵型的组合
+    // 如果己方是楔形阵，对手要赢也必须形成更强的楔形阵
+    if (myFormation.rank === 5) {
+      // 己方是楔形阵，对手要赢需要形成更强的楔形阵（更高点数或更大和）
+      // 检查每种颜色是否还能组成更强的连续数字组合
+      const colorGroups = {};
+      for (const card of possibleCards) {
+        if (!colorGroups[card.color]) colorGroups[card.color] = [];
+        colorGroups[card.color].push(card.value);
+      }
+      
+      for (const color in colorGroups) {
+        const values = [...new Set(colorGroups[color])].sort((a, b) => a - b);
+        // 检查是否能形成3张连续的组合，且比己方的更强
+        for (let i = 0; i <= values.length - 3; i++) {
+          const seq = [values[i], values[i+1], values[i+2]];
+          if (seq[0] + 1 === seq[1] && seq[1] + 1 === seq[2]) {
+            // 找到了一个可能的连续组合
+            const testCards = seq.map(v => ({ color, value: v, type: 'troop', id: `temp-${color}-${v}` }));
+            const formation = evaluateFormation(testCards);
+            if (compareFormations(myFormation, formation) < 0) {
+              bestOppFormation = formation;
+              break;
+            }
+          }
+        }
+        if (bestOppFormation && compareFormations(myFormation, bestOppFormation) < 0) break;
+      }
+      
+      // 如果没找到更强的楔形阵，检查其他可能的最强阵型（方阵）
+      if (!bestOppFormation || compareFormations(myFormation, bestOppFormation) >= 0) {
+        const valueGroups = {};
+        for (const card of possibleCards) {
+          if (!valueGroups[card.value]) valueGroups[card.value] = [];
+          valueGroups[card.value].push(card);
+        }
+        for (const value in valueGroups) {
+          if (valueGroups[value].length >= 3) {
+            const testCards = valueGroups[value].slice(0, 3);
+            const formation = evaluateFormation(testCards);
+            if (!bestOppFormation || compareFormations(bestOppFormation, formation) < 0) {
+              bestOppFormation = formation;
+            }
+          }
+        }
+      }
+    } else {
+      // 己方不是楔形阵，对手可能形成任何阵型
+      // 简化处理：假设对手可能形成最强的阵型（楔形阵或方阵）
+      // 实际应该检查所有可能，但为了性能，我们保守一点
+      return { ok: true, canClaim: false, reason: '组合数过多，无法精确判定，建议等待对方出牌' };
+    }
+  } else {
+    // 组合数可接受，完整检查所有可能
+    for (const completion of possibleCompletions) {
+      const completeCards = [...oppCards, ...completion];
+      const formation = evaluateFormation(completeCards);
+      
+      if (!bestOppFormation || compareFormations(bestOppFormation, formation) < 0) {
+        bestOppFormation = formation;
+      }
     }
   }
   
@@ -317,7 +392,8 @@ function getGameViewForSeat(game, seat) {
         f.cards[0].map(c => ({ id: c.id, type: c.type, color: c.color, value: c.value })),
         f.cards[1].map(c => ({ id: c.id, type: c.type, color: c.color, value: c.value }))
       ],
-      claimedBy: f.claimedBy
+      claimedBy: f.claimedBy,
+      lastPlayedBy: f.lastPlayedBy
     })),
     log: game.log.slice(-200) // 防止无限增长
   };
